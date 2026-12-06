@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Chemical Composition Report</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chem Report">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<style>.btn{position:relative;overflow:hidden;display:inline-block;font:inherit;border-radius:10px;padding:11px 14px;background:var(--ac);color:#fff;cursor:pointer;text-align:center}.btn.sec{background:transparent;color:var(--fg);border:1px solid var(--line)}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--fg:#1b1f24;--card:#fff;--line:#c9ced6;--ac:#0b6b4f;--mut:#667085;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--fg:#e8eaed;--card:#1e2226;--line:#3a4048;--ac:#4cc19a;--mut:#9aa3ad}}
+:root[data-theme="dark"]{--bg:#14171a;--fg:#e8eaed;--card:#1e2226;--line:#3a4048;--ac:#4cc19a;--mut:#9aa3ad}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:12px}
+h1{font-size:18px;margin:4px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{font-size:12px;color:var(--mut);display:block}
+input{width:100%;box-sizing:border-box;font:inherit;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+button,.btn{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--ac);color:#fff;cursor:pointer;display:inline-block;text-align:center}
+button.sec{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;min-width:900px;width:100%;direction:ltr}
+th,td{border:1px solid var(--line);padding:2px;text-align:center;font-size:12px}
+td input{padding:5px 2px;text-align:center;border-radius:4px;min-width:42px}
+td.rem input{min-width:90px}
+#msg{font-size:13px;color:var(--mut);margin-top:8px;min-height:18px}
+</style>
+</head>
+<body>
+<h1>تقرير التركيب الكيميائي (F-032EI)</h1>
+<div dir="ltr" style="text-align:center;font-size:12px;line-height:1.5;color:var(--mut);margin:-4px 0 10px">Prepared by <b>Zainulabdeen IHSAN</b> &middot; API 570<br>MIDLAND OIL COMPANY (MdOC)</div>
+<div class="card">
+<div class="grid" dir="ltr">
+<div><label>Date of examination</label><input id="h_exam" type="date"></div>
+<div><label>Date of report</label><input id="h_rep" type="date"></div>
+<div><label>Report No.</label><input id="h_no"></div>
+<div><label>Job No.</label><input id="h_job"></div>
+<div><label>Project / department &amp; location</label><input id="h_proj"></div>
+<div><label>Client</label><input id="h_cli"></div>
+<div><label>Examiner name</label><input id="h_exr"></div>
+</div>
+</div>
+<div class="card">
+<div>صوّر شاشتي الجهاز لكل قطعة (يمكن اختيار الصورتين معاً)، وسيُنشأ صف جديد تلقائياً.</div>
+<div class="row">
+<label class="btn">📷 تصوير قطعة جديدة<input id="f1" type="file" accept="image/*" capture="environment" style="position:absolute;opacity:0;width:1px;height:1px"></label><label class="btn">📷 الشاشة الثانية لنفس القطعة<input id="f2" type="file" accept="image/*" capture="environment" style="position:absolute;opacity:0;width:1px;height:1px"></label><label class="btn sec">من الألبوم<input id="f3" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
+<button class="sec" id="add">إضافة صف فارغ</button>
+</div>
+<details style="margin-top:8px"><summary class="s">إدخال سريع: الصق النص المنسوخ من الصورة</summary>
+<textarea id="qt" rows="4" dir="ltr" placeholder="C 0.23 Si 0.57 Mn 0.90 ..." style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)"></textarea>
+<div class="row"><button id="qn">كقطعة جديدة</button><button class="sec" id="qm">تكملة نفس القطعة</button></div></details>
+<div id="msg"></div>
+<div id="sug"></div>
+<details><summary>النص المقروء (للفحص)</summary><pre id="raw" dir="ltr" style="white-space:pre-wrap;font-size:11px"></pre></details>
+</div>
+<div class="card wrap"><table id="t"></table></div>
+<div class="row">
+<button id="exp">تصدير Word</button><button id="shr">مشاركة</button><button id="pdf">حفظ PDF</button><button id="prt">طباعة</button>
+<button class="sec" id="clr">مسح الجدول</button>
+</div>
+<div dir="ltr" style="text-align:center;font-size:11px;color:var(--mut);margin:18px 0 6px">Zainulabdeen IHSAN &middot; API 570 &middot; MIDLAND OIL COMPANY (MdOC)</div>
+<script>
+const EL=['C','Si','Mn','Cr','Ni','Mo','Al','Cu','Co','Ti','Nb','V','W','Pb','Fe'];
+const HEAD=['Item No.','Type',...EL.map(e=>(e==='Si'?'SI':e)+'%'),'Remarks'];
+let rows=[];
+try{rows=JSON.parse(localStorage.getItem('rows')||'[]')}catch(e){}
+const $=id=>document.getElementById(id);
+function save(){try{localStorage.setItem('rows',JSON.stringify(rows))}catch(e){}}
+const G=[
+['Alloy 20 (N08020)','SS',{C:[0,.07],Mn:[0,2],Si:[0,1],Cr:[19,21],Ni:[32,38],Mo:[2,3],Cu:[3,4],Nb:[.2,1]}],
+['N08367','SS',{C:[0,.03],Mn:[0,2],Si:[0,1],Cr:[20,22],Ni:[23.5,25.5],Mo:[6,7],Cu:[0,.75]}],
+['Alloy 800 (N08800)','SS',{C:[0,.10],Mn:[0,1.5],Si:[0,1],Cr:[19,23],Ni:[30,35],Cu:[0,.75],Al:[.15,.60],Ti:[.15,.60],Fe:[39.5,99]}],
+['Alloy 800H (N08810)','SS',{C:[.05,.10],Mn:[0,1.5],Si:[0,1],Cr:[19,23],Ni:[30,35],Cu:[0,.75],Al:[.15,.60],Ti:[.15,.60],Fe:[39.5,99]}],
+['N08811','SS',{C:[.06,.10],Mn:[0,1.5],Si:[0,1],Cr:[19,23],Ni:[30,35],Cu:[0,.75],Al:[.25,.60],Ti:[.25,.60],Fe:[39.5,99]}],
+['N08700','SS',{C:[0,.04],Mn:[0,2],Si:[0,1],Cr:[19,23],Ni:[24,26],Mo:[4.3,5],Cu:[0,.50],Nb:[.2,.4]}],
+['SS 904L (N08904)','SS',{C:[0,.02],Mn:[0,2],Si:[0,1],Cr:[19,23],Ni:[23,28],Mo:[4,5],Cu:[1,2]}],
+['N08925','SS',{C:[0,.02],Mn:[0,1],Si:[0,.5],Cr:[19,21],Ni:[24,26],Mo:[6,7],Cu:[.8,1.5]}],
+['N08926','SS',{C:[0,.02],Mn:[0,2],Si:[0,.5],Cr:[19,21],Ni:[24,26],Mo:[6,7],Cu:[.5,1.5]}],
+['S20161','SS',{C:[0,.15],Mn:[4,6],Si:[3,4],Cr:[15,18],Ni:[4,6]}],
+['XM-19 (S20910)','SS',{C:[0,.06],Mn:[4,6],Si:[0,1],Cr:[20.5,23.5],Ni:[11.5,13.5],Mo:[1.5,3],Nb:[.10,.30],V:[.10,.30]}],
+['XM-17 (S21600)','SS',{C:[0,.08],Mn:[7.5,9],Si:[0,1],Cr:[17.5,20.5],Ni:[5,7],Mo:[2,3]}],
+['XM-18 (S21603)','SS',{C:[0,.03],Mn:[7.5,9],Si:[0,1],Cr:[17.5,20.5],Ni:[5,7],Mo:[2,3]}],
+['S21800','SS',{C:[0,.10],Mn:[7,9],Si:[3.5,4.5],Cr:[16,18],Ni:[8,9]}],
+['XM-11 (S21904)','SS',{C:[0,.04],Mn:[8,10],Si:[0,1],Cr:[19,21.5],Ni:[5.5,7.5]}],
+['XM-29 (S24000)','SS',{C:[0,.08],Mn:[11.5,14.5],Si:[0,1],Cr:[17,19],Ni:[2.3,3.7]}],
+['SS 302','SS',{C:[0,.15],Mn:[0,2],Si:[0,1],Cr:[17,19],Ni:[8,10]}],
+['SS 304','SS',{C:[0,.08],Mn:[0,2],Si:[0,1],Cr:[18,20],Ni:[8,10.5]}],
+['SS 304L','SS',{C:[0,.03],Mn:[0,2],Si:[0,1],Cr:[18,20],Ni:[8,12]}],
+['SS 304H','SS',{C:[.04,.10],Mn:[0,2],Si:[0,1],Cr:[18,20],Ni:[8,10.5]}],
+['SS 304N','SS',{C:[0,.08],Mn:[0,2],Si:[0,1],Cr:[18,20],Ni:[8,12]}],
+['SS 304LN','SS',{C:[0,.03],Mn:[0,2],Si:[0,1],Cr:[18,20],Ni:[8,11]}],
+['S30600','SS',{C:[0,.018],Mn:[0,2],Si:[3.7,4.3],Cr:[17,18.5],Ni:[14,15.5],Mo:[0,.20],Cu:[0,.50]}],
+['S30815','SS',{C:[.05,.10],Mn:[0,.80],Si:[1.4,2],Cr:[20,22],Ni:[10,12]}],
+['SS 309S','SS',{C:[0,.08],Mn:[0,2],Si:[0,1],Cr:[22,24],Ni:[12,15]}],
+['SS 309H','SS',{C:[.04,.10],Mn:[0,2],Si:[0,1],Cr:[22,24],Ni:[12,15]}],
+['SS 309Cb','SS',{C:[0,.08],Mn:[0,2],Si:[0,1],Cr:[22,24],Ni:[12,16],Nb:[.2,1.1]}],
+['ER308 (S30880)','SS',{C:[0,.08],Mn:[1,2.5],Si:[.25,.60],Cr:[19.5,22],Ni:[9,11]}],
+['SS 310S','SS',{C:[0,.08],Mn:[0,2],Si:[0,1],Cr:[24,26],Ni:[19,22]}],
+['SS 310H','SS',{C:[.04,.10],Mn:[0,2],Si:[0,1],Cr:[24,26],Ni:[19,22]}],
+['SS 310Cb','SS',{C:[0,.08],Mn:[0,2],Si:[0,1],Cr:[24,26],Ni:[19,22],Nb:[.2,1.1]}],
+['S31050','SS',{C:[0,.025],Mn:[0,2],Si:[0,.4],Cr:[24,26],Ni:[20.5,23.5],Mo:[1.6,2.6]}],
+['254 SMO (S31254)','SS',{C:[0,.02],Mn:[0,1],Si:[0,.8],Cr:[19.5,20.5],Ni:[17.5,18.5],Mo:[6,6.5],Cu:[.5,1]}],
+['S31266','SS',{C:[0,.03],Mn:[2,4],Si:[0,1],Cr:[23,25],Ni:[21,24],Mo:[5.2,6.2],Cu:[1,2.5]}],
+['ASTM A36','CS',{C:[0,.26],Mn:[0,1.35],Si:[0,.40]}],
+['ASTM A53 Gr.B','CS',{C:[0,.30],Mn:[0,1.20],V:[0,.08]}],
+['ASTM A106 Gr.A','CS',{C:[0,.25],Mn:[.27,.93],Si:[.10,99],V:[0,.08]}],
+['ASTM A106 Gr.B','CS',{C:[0,.30],Mn:[.29,1.06],Si:[.10,99],V:[0,.08]}],
+['ASTM A106 Gr.C','CS',{C:[0,.35],Mn:[.29,1.06],Si:[.10,99],V:[0,.08]}],
+['ASTM A516 Gr.70','CS',{C:[0,.31],Mn:[.85,1.20],Si:[.13,.45]}],
+['ASTM A105','CS',{C:[0,.35],Mn:[.60,1.05],Si:[.10,.35],Cr:[0,.30],Mo:[0,.12],V:[0,.05]}],
+['ASTM A350 LF2','CS',{C:[0,.30],Mn:[.60,1.35],Si:[.15,.30],Cr:[0,.30],Mo:[0,.12],V:[0,.08]}],
+['API 5L Gr.B','CS',{C:[0,.28],Mn:[0,1.20]}],
+['API 5L X42-X70 (PSL1)*','CS',{C:[0,.28],Mn:[0,1.40]}],
+['AISI 1018 (A29)','CS',{C:[.15,.20],Mn:[.60,.90]}],
+['AISI 1020 (A29)','CS',{C:[.18,.23],Mn:[.30,.60]}],
+['AISI 1035 (A29)','CS',{C:[.32,.38],Mn:[.60,.90]}],
+['AISI 1045 (A29)','CS',{C:[.43,.50],Mn:[.60,.90]}],
+['AISI 1050 (A29)','CS',{C:[.48,.55],Mn:[.60,.90]}],
+['AISI 4130 (A29)','AS',{C:[.28,.33],Mn:[.40,.60],Si:[.15,.35],Cr:[.80,1.10],Mo:[.15,.25]}],
+['AISI 4140 / A193 B7','AS',{C:[.37,.49],Mn:[.65,1.10],Si:[.15,.35],Cr:[.75,1.20],Mo:[.15,.25]}],
+['AISI 4340 (A29)','AS',{C:[.38,.43],Mn:[.60,.80],Si:[.15,.35],Ni:[1.65,2.00],Cr:[.70,.90],Mo:[.20,.30]}],
+['AISI 5160 (A29)','AS',{C:[.56,.64],Mn:[.75,1.00],Si:[.15,.35],Cr:[.70,.90]}],
+['AISI 8620 (A29)','AS',{C:[.18,.23],Mn:[.70,.90],Si:[.15,.35],Ni:[.40,.70],Cr:[.40,.60],Mo:[.15,.25]}],
+['ASTM A335 P1','AS',{C:[.10,.20],Mn:[.30,.80],Si:[.10,.50],Mo:[.44,.65]}],
+['ASTM A335 P11','AS',{C:[.05,.15],Mn:[.30,.60],Si:[.50,1.00],Cr:[1.00,1.50],Mo:[.44,.65]}],
+['ASTM A335 P22','AS',{C:[.05,.15],Mn:[.30,.60],Si:[0,.50],Cr:[1.90,2.60],Mo:[.87,1.13]}],
+['ASTM A335 P5','AS',{C:[0,.15],Mn:[.30,.60],Si:[0,.50],Cr:[4.0,6.0],Mo:[.45,.65]}],
+['ASTM A335 P9','AS',{C:[0,.15],Mn:[.30,.60],Si:[.25,1.00],Cr:[8.0,10.0],Mo:[.90,1.10]}],
+['ASTM A335 P91','AS',{C:[.08,.12],Mn:[.30,.60],Si:[.20,.50],Cr:[8.0,9.5],Mo:[.85,1.05],V:[.18,.25],Nb:[.06,.10]}],
+['SS 316','SS',{C:[0,.08],Mn:[0,2.0],Si:[0,.75],Cr:[16,18],Ni:[10,14],Mo:[2,3]}],
+['SS 316L','SS',{C:[0,.03],Mn:[0,2.0],Si:[0,.75],Cr:[16,18],Ni:[10,14],Mo:[2,3]}],
+['SS 317L','SS',{C:[0,.03],Mn:[0,2.0],Si:[0,.75],Cr:[18,20],Ni:[11,15],Mo:[3,4]}],
+['SS 321','SS',{C:[0,.08],Mn:[0,2.0],Si:[0,.75],Cr:[17,19],Ni:[9,12],Ti:[.15,.70]}],
+['SS 347','SS',{C:[0,.08],Mn:[0,2.0],Si:[0,.75],Cr:[17,19],Ni:[9,13],Nb:[.20,1.0]}],
+['SS 201','SS',{C:[0,.15],Mn:[5.5,7.5],Cr:[16,18],Ni:[3.5,5.5]}],
+['SS 410','SS',{C:[0,.15],Mn:[0,1.0],Si:[0,1.0],Cr:[11.5,13.5],Ni:[0,.75]}],
+['SS 430','SS',{C:[0,.12],Mn:[0,1.0],Si:[0,1.0],Cr:[16,18],Ni:[0,.75]}],
+['Duplex 2205 (S31803/S32205)','SS',{C:[0,.03],Mn:[0,2.0],Si:[0,1.0],Cr:[21,23],Ni:[4.5,6.5],Mo:[2.5,3.5]}],
+['Super duplex 2507 (S32750)','SS',{C:[0,.03],Mn:[0,1.2],Si:[0,.8],Cr:[24,26],Ni:[6,8],Mo:[3,5]}],
+['17-4 PH (630)','SS',{C:[0,.07],Mn:[0,1.0],Si:[0,1.0],Cr:[15,17.5],Ni:[3,5],Cu:[3,5],Nb:[.15,.45]}]
+];
+const CAP={CS:{Cr:.40,Ni:.40,Mo:.15,Cu:.40}},WT={C:1,Si:1,Mn:1,Al:1};
+function suggest(r){
+ const v={};EL.forEach(k=>{const x=parseFloat(r[k]);if(!isNaN(x))v[k]=x});
+ if(v.Cr===undefined&&v.Ni===undefined&&v.Mn===undefined)return[];
+ return G.map(g=>{let ok=0,tot=0,d=0;const rg=Object.assign({},g[2]),cap=CAP[g[1]]||{};
+  for(const k in cap)if(!rg[k])rg[k]=[0,cap[k]];
+  for(const k in rg){if(v[k]===undefined)continue;const lo=rg[k][0],hi=rg[k][1],w=WT[k]||2;tot+=w;
+   const tl=b=>Math.max(k==='C'?.04:.02,.08*Math.abs(b));
+   if(v[k]>=lo-tl(lo)&&v[k]<=hi+tl(hi)){ok+=w;if(hi<90&&lo>0)d+=Math.abs(v[k]-(lo+hi)/2)/(hi-lo)}else d+=1}
+  return{n:g[0],p:tot?Math.round(ok/tot*100):0,t:tot,d}}).sort((a,b)=>b.p-a.p||b.t-a.t||a.d-b.d)}
+function showSug(i){const s=suggest(rows[i]).slice(0,5),d=$('sug');d.textContent='';if(!s.length)return;
+ const h=document.createElement('div');h.className='s';h.textContent='اقتراحات الدرجة (صف '+(i+1)+'): اضغط لتعيينها في Type. تحقق من المواصفة قبل الاعتماد.';d.appendChild(h);
+ s.forEach(x=>{const b=document.createElement('button');b.className='sec';b.style.margin='4px 4px 0 0';b.textContent=x.n+'  '+x.p+'%';
+  b.onclick=()=>{rows[i].type=x.n;save();render();d.textContent=''};d.appendChild(b)})}
+function render(){
+ const t=$('t');t.textContent='';
+ const hr=t.insertRow();HEAD.forEach(h=>{const c=document.createElement('th');c.textContent=h;hr.appendChild(c)});
+ hr.appendChild(document.createElement('th'));hr.appendChild(document.createElement('th'));
+ rows.forEach((r,i)=>{
+  const tr=t.insertRow();
+  ['no','type',...EL,'rem'].forEach(k=>{
+   const td=tr.insertCell();if(k==='rem')td.className='rem';
+   const inp=document.createElement('input');inp.value=r[k]||'';
+   inp.oninput=()=>{const v=en(inp.value);if(v!==inp.value)inp.value=v;r[k]=v;save()};td.appendChild(inp)});
+  const q=tr.insertCell();const qb=document.createElement('button');qb.className='sec';qb.textContent='؟';qb.onclick=()=>showSug(i);q.appendChild(qb);
+  const d=tr.insertCell();const b=document.createElement('button');b.className='sec';b.textContent='×';
+  b.onclick=()=>{rows.splice(i,1);save();render()};d.appendChild(b);
+ });
+}
+function newRow(){return{no:String(rows.length+1)}}
+$('add').onclick=()=>{rows.push(newRow());save();render()};
+$('clr').onclick=()=>{if(confirm('مسح كل الصفوف؟')){rows=[];save();render()}};
+function shrink(file){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{
+ const s=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement('canvas');
+ c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ c.toBlob(b=>b?ok(b):no(new Error('img')),'image/jpeg',0.85)};im.onerror=no;im.src=URL.createObjectURL(file)})}
+function norm(v){if(v==null)return'';v=String(v).trim();return v.startsWith('.')?'0'+v:v}
+let mergeNext=false;
+const NUM=/^(\d{1,2}\.\d{1,3}|\.\d{2,3}|\d{3})$/;let W=null;
+function fmtv(t,sym){if(t.includes('.'))return t.startsWith('.')?'0'+t:t;if(sym==='Fe'&&t.length===3)return t.slice(0,2)+'.'+t[2];return t.length===3?'0.'+t:t}
+function parseWords(words,out){
+ const nums=words.filter(x=>NUM.test(x.t)).sort((a,b)=>a.y-b.y),R=[];
+ for(const n of nums){const l=R[R.length-1];if(l&&Math.abs(n.y-l.y)<Math.max(l.h,n.h)*.6)continue;R.push(n)}
+ if(R.length<3)return;
+ const last=R[R.length-1].t.replace('.','');
+ let st=(last.length>=3&&last[0]!=='0'&&R.length>=6)?14-(R.length-1):0;if(st<0)st=0;
+ R.forEach((n,i)=>{const k=st+i;if(k<EL.length&&out[EL[k]]===undefined)out[EL[k]]=fmtv(n.t,EL[k])})}
+function otsu(g){const h=new Array(256).fill(0);for(let i=0;i<g.length;i++)h[g[i]|0]++;const n=g.length;let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];let sb=0,wb=0,mx=0,th=128;
+ for(let i=0;i<256;i++){wb+=h[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*h[i];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>mx){mx=v;th=i}}return th}
+function loadImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{
+ const s=Math.min(1,2000/Math.max(im.width,im.height)),w=Math.round(im.width*s),h=Math.round(im.height*s),c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d');x.drawImage(im,0,0,w,h);const d=x.getImageData(0,0,w,h),p=d.data,g=new Float32Array(w*h);let lo=255,hi=0;
+ for(let i=0,j=0;i<p.length;i+=4,j++){const v=.3*p[i]+.59*p[i+1]+.11*p[i+2];g[j]=v;if(v<lo)lo=v;if(v>hi)hi=v}
+ const k=255/Math.max(1,hi-lo);for(let j=0;j<g.length;j++)g[j]=Math.max(0,Math.min(255,(g[j]-lo)*k));
+ const paint=f=>{const cc=document.createElement('canvas');cc.width=w;cc.height=h;const cx=cc.getContext('2d'),dd=cx.createImageData(w,h);
+  for(let i=0,j=0;i<dd.data.length;i+=4,j++){const v=f(g[j]);dd.data[i]=dd.data[i+1]=dd.data[i+2]=v;dd.data[i+3]=255}cx.putImageData(dd,0,0);return cc};
+ const th=otsu(g);URL.revokeObjectURL(u);ok([paint(v=>v),paint(v=>v>th?255:0)])};im.onerror=no;im.src=u})}
+async function worker(){if(!W){W=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status)$('msg').textContent='جارٍ القراءة... '+m.status+' '+Math.round((m.progress||0)*100)+'%'}});
+ await W.setParameters({tessedit_char_whitelist:'0123456789.'})}return W}
+async function readFiles(files){
+ const msg=$('msg');
+ if(typeof Tesseract==='undefined'){msg.textContent='تعذّر تحميل مكتبة القراءة (تحتاج إنترنت). استخدم «الإدخال السريع» أدناه.';return}
+ msg.textContent='جارٍ التحميل...';
+ try{const w=await worker(),out={_raw:'',_n:0};
+  for(const f of files){const cv=await loadImg(f);let best=null,bc=-1;
+   for(const v of [[0,'11'],[1,'11'],[0,'6']]){
+    await w.setParameters({tessedit_pageseg_mode:v[1]});const r=await w.recognize(cv[v[0]]);
+    const words=(r.data.words||[]).map(x=>({t:(x.text||'').trim(),y:(x.bbox.y0+x.bbox.y1)/2,h:x.bbox.y1-x.bbox.y0})).filter(x=>x.t);
+    const cnt=words.filter(x=>NUM.test(x.t)).length;
+    out._raw+='['+v[0]+'/'+v[1]+'] '+words.map(x=>x.t).join(' | ')+'\n';
+    if(cnt>bc){bc=cnt;best=words}if(cnt>=8)break}
+   out._raw+='---\n';out._n+=Math.max(0,bc);parseWords(best||[],out)}
+  window.onOcr(JSON.stringify(out))
+ }catch(e){msg.textContent='تعذّرت القراءة: '+(e&&e.message||e)+' (يلزم اتصال بالإنترنت في أول استخدام). استخدم «الإدخال السريع».'}}
+function fromText(txt,merge){
+ const msg=$('msg'),out={_raw:txt},L=/\b(C|Si|Mn|Cr|Ni|Mo|Al|Cu|Co|Ti|Nb|V|W|Pb|Fe)\b\s*[:=]?\s*(\d*[.,]?\d+)/gi;let m,c=0;txt=en(txt);
+ while((m=L.exec(txt))){const s=EL.find(e=>e.toLowerCase()===m[1].toLowerCase());if(s&&out[s]===undefined){out[s]=fmtv(m[2].replace(',','.'),s);c++}}
+ if(c<3){Object.keys(out).forEach(k=>{if(k[0]!=='_')delete out[k]});const toks=(txt.match(/\d*\.\d+|\d+/g)||[]).map((t,i)=>({t,y:i*10,h:1}));parseWords(toks,out)}
+ if(!EL.some(k=>out[k])){msg.textContent='لم أجد أرقاماً في النص.';return}
+ if(merge&&!rows.length){msg.textContent='أنشئ القطعة الأولى أولاً.';return}
+ mergeNext=merge;window.onOcr(JSON.stringify(out));$('qt').value=''}
+$('qn').onclick=()=>fromText($('qt').value,false);
+$('qm').onclick=()=>fromText($('qt').value,true);
+window.addEventListener('error',e=>{$('msg').textContent='خطأ: '+e.message});
+$('f1').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length){mergeNext=false;readFiles(f)}};
+$('f2').onchange=e=>{const f=[...e.target.files];e.target.value='';if(!f.length)return;if(!rows.length){$('msg').textContent='صوّر القطعة الأولى أولاً';return}mergeNext=true;readFiles(f)};
+$('f3').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length){mergeNext=false;readFiles(f)}};
+window.onOcr=js=>{const j=JSON.parse(js),msg=$('msg');$('raw').textContent=(j._raw||'');
+ let r;if(mergeNext&&rows.length){r=rows[rows.length-1];}else{r=newRow();rows.push(r)}
+ const miss=[];EL.forEach(k=>{if(!r[k])r[k]=norm(j[k]);if(!r[k])miss.push(k)});
+ const sg=suggest(r);if(sg.length>1&&sg[0].p>=90&&sg[0].p-sg[1].p>=10)r.type=sg[0].n;save();render();showSug(rows.indexOf(r));
+ msg.textContent=miss.length?'عناصر ناقصة: '+miss.join('، ')+'. أكملها يدوياً. راجع القيم قبل التصدير.':'تمت القراءة. راجع القيم قبل التصدير.';if(j._n!==undefined)msg.textContent+=' (أرقام مقروءة: '+j._n+')'};
+function en(s){return String(s==null?'':s).replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).replace(/[\u06F0-\u06F9]/g,d=>d.charCodeAt(0)-0x6F0).replace(/\u066B/g,'.').replace(/\u066C/g,',')}
+function esc(s){return en(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function buildHtml(){
+ const h=id=>esc($(id).value);
+ const th=HEAD.map(x=>'<th>'+x+'</th>').join('');
+ const body=rows.map(r=>'<tr>'+['no','type',...EL,'rem'].map(k=>'<td>'+esc(r[k])+'</td>').join('')+'</tr>').join('');
+ const html='<html lang="en-US"><head><meta charset="utf-8"><meta http-equiv="Content-Language" content="en-US"><style>@page{size:29.7cm 21cm;mso-page-orientation:landscape;margin:1.5cm}body{font-family:Arial}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:4px;text-align:center;font-size:10pt}</style></head><body lang="EN-US">'+
+ '<p align="center"><b>Integrated management system (IMS)<br>Chemical Composition Report<br>Doc No. F-032EI &nbsp; Date Rev Jul, 2026 &nbsp; Rev No.02</b></p>'+
+ '<table><tr><td><b>Date of examination</b><br>'+h('h_exam')+'</td><td><b>Date of report</b><br>'+h('h_rep')+'</td><td><b>Report No.</b><br>'+h('h_no')+'</td><td><b>Project or department name &amp; Location</b><br>'+h('h_proj')+'</td><td><b>Job No.</b><br>'+h('h_job')+'</td><td><b>Client</b><br>'+h('h_cli')+'</td></tr></table><br>'+
+ '<table dir="ltr"><tr>'+th+'</tr>'+body+'</table>'+
+ '<p><b>We certify that this report is correct and conforms to the above specification.</b></p>'+
+ '<table style="width:60%"><tr><td><b>Examined by</b></td><td><b>Name:</b> '+h('h_exr')+'</td><td><b>Signature:</b><br><br><br></td></tr></table></body></html>';
+ return html}
+function dl(name,html){const b=new Blob([html],{type:'application/msword'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
+function printRep(){const w=window.open('','_blank');if(!w){$('msg').textContent='اسمح بالنوافذ المنبثقة في Safari ثم أعد المحاولة';return}w.document.write(buildHtml());w.document.close();setTimeout(()=>w.print(),500)}
+$('exp').onclick=()=>dl('Chemical_Composition_Report.doc',buildHtml());
+$('shr').onclick=async()=>{const f=new File([buildHtml()],'Chemical_Composition_Report.doc',{type:'application/msword'});try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:'Chemical Composition Report'});else dl(f.name,buildHtml())}catch(e){}};
+$('pdf').onclick=()=>{$('msg').textContent='في معاينة الطباعة اضغط أيقونة المشاركة ثم «حفظ في الملفات» لحفظ PDF.';printRep()};
+$('prt').onclick=printRep;
+render();
+</script>
+</body>
+</html>
