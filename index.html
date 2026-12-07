@@ -65,7 +65,7 @@ td.rem input{min-width:90px}
 <script>
 /* Seven-segment-free glyph scanner for the XRF analyzer screen (pixel font) */
 const SCAN=(function(){
-const PARAMS=[[1.0,41,18],[2.0,61,10],[2.5,81,8]];
+const MAXD=22;const PARAMS=[[1.0,41,18],[2.0,61,10],[2.5,81,8]];
 function gauss(g,W,H,s){const r=Math.ceil(3*s),k=new Float32Array(2*r+1);let sum=0;
  for(let i=-r;i<=r;i++){k[i+r]=Math.exp(-i*i/(2*s*s));sum+=k[i+r]}for(let i=0;i<k.length;i++)k[i]/=sum;
  const t=new Float32Array(W*H),o=new Float32Array(W*H);
@@ -137,6 +137,8 @@ function findTokens(cs0,L,ink,W){
  else toks.forEach((t,i)=>{t.idx=i})
  return toks}
 function dotPos(t){if(!t.dot)return -1;const px=t.dot.x+t.dot.w/2,d=t.d;if(px<d[0].x)return 0;if(px<d[1].x)return 1;return 2}
+function bgOf(tok,ink,g,W){const x0=tok.d[0].x,x1=tok.d[2].x+tok.d[2].w;let y0=1e9,y1=0;for(const c of tok.d){y0=Math.min(y0,c.y);y1=Math.max(y1,c.y+c.h)}
+ let a=0,n=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){if(!ink[y*W+x]){a+=g[y*W+x];n++}}return n?a/n:0}
 function feat(ink,W,H,c){const TW=12,TH=18,f=new Float32Array(TW*TH+1),sw=c.w/TW,sh=c.h/TH;
  for(let ty=0;ty<TH;ty++){const y0=c.y+ty*sh,y1=y0+sh;for(let tx=0;tx<TW;tx++){const x0=c.x+tx*sw,x1=x0+sw;let acc=0,wt=0;
   for(let y=Math.floor(y0);y<Math.ceil(y1);y++){const wy=Math.min(y+1,y1)-Math.max(y,y0);
@@ -146,7 +148,7 @@ function feat(ink,W,H,c){const TW=12,TH=18,f=new Float32Array(TW*TH+1),sw=c.w/TW
 let TPL=null;
 function loadTpl(j){const bin=typeof atob==='function'?atob(j.b):Buffer.from(j.b,'base64').toString('binary'),n=j.y.length,D=217;
  TPL={y:j.y,v:[]};for(let i=0;i<n;i++){const v=new Float32Array(D);for(let k=0;k<D;k++)v[k]=bin.charCodeAt(i*D+k)/255*(k===D-1?6:1);TPL.v.push(v)}}
-function classify(f){let bi=0,bd=1e18;for(let i=0;i<TPL.v.length;i++){const v=TPL.v[i];let d=0;for(let k=0;k<f.length;k++){const q=f[k]-v[k];d+=q*q}if(d<bd){bd=d;bi=i}}return TPL.y[bi]}
+function classify(f){let bi=0,bd=1e18;for(let i=0;i<TPL.v.length;i++){const v=TPL.v[i];let d=0;for(let k=0;k<f.length;k++){const q=f[k]-v[k];d+=q*q}if(d<bd){bd=d;bi=i}}return{c:TPL.y[bi],d:bd}}
 function fmt(ds,pos){if(pos===0)return '0.'+ds;if(pos===1)return ds[0]+'.'+ds.slice(1);if(pos===2)return ds.slice(0,2)+'.'+ds[2];return null}
 function resizeGray(g,W,H,sc){if(sc===1)return{g,W,H};const nw=Math.round(W*sc),nh=Math.round(H*sc),o=new Float32Array(nw*nh);
  for(let y=0;y<nh;y++){const sy=Math.min(H-1.001,Math.max(0,(y+0.5)/sc-0.5)),y0=Math.floor(sy),fy=sy-y0;
@@ -158,7 +160,10 @@ async function scan(gray,W,H,onStep){const cache={};let best=[];
  for(let ci=0;ci<COMBOS.length;ci++){const sc=COMBOS[ci][0],p=PARAMS[COMBOS[ci][1]];if(Math.max(W,H)*sc>3600)continue;
   const R=cache[sc]||(cache[sc]=resizeGray(gray,W,H,sc));if(onStep){onStep(ci,COMBOS.length);await new Promise(r=>setTimeout(r,20))}
   const b=gauss(R.g,R.W,R.H,p[0]),ink=inkMask(b,R.W,R.H,p[1],p[2]),cs=components(ink,R.W,R.H),t=findTokens(cs,Math.max(R.W,R.H),ink,R.W);
-  const res=t.map(tok=>{const ds=tok.d.map(c=>classify(feat(ink,R.W,R.H,c))).join(''),pos=dotPos(tok);return{cy:tok.cy,idx:tok.idx,ds,pos,v:fmt(ds,pos)}});
+  let res=t.map(tok=>{const r=tok.d.map(c=>classify(feat(ink,R.W,R.H,c))),ds=r.map(x=>x.c).join(''),pos=dotPos(tok),dist=Math.max(r[0].d,r[1].d,r[2].d);return{cy:tok.cy,idx:tok.idx,ds,pos,dist,bg:bgOf(tok,ink,R.g,R.W),v:fmt(ds,pos)}});
+  res=res.filter(x=>x.dist<=MAXD);
+  while(res.length>=4&&res[0].bg<0.945*res[1].bg)res.shift();
+  while(res.length>=4&&res[res.length-1].bg<0.945*res[res.length-2].bg)res.pop();if(res.length){const i0=res[0].idx;res.forEach(x=>{x.idx-=i0})}
   if(res.length>best.length)best=res;if(res.length>=8)return res}
  return best}
 return{scan,loadTpl}})();
